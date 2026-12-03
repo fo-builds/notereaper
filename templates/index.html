@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}NoteReaper — Reap Your Exam Notes{% endblock %}
+
+{% block content %}
+<section class="reap-section">
+  <h1 class="spooky-heading">Reap Your Notes</h1>
+  <p class="subtitle">Paste past-year exam questions below — one per line or numbered. Hit <strong>Reap</strong> to conjure flashcards and a quiz.</p>
+
+  <form action="{{ url_for('reap') }}" method="post" class="reap-form">
+    <label for="title">Deck title <span class="hint">(optional)</span></label>
+    <input type="text" id="title" name="title" placeholder="e.g. Biochemistry Mid-Term 2024" autocomplete="off" />
+
+    <label for="source_text">Exam questions</label>
+    <textarea id="source_text" name="source_text" rows="12"
+              placeholder="1. What is the powerhouse of the cell?&#10;2. Describe the process of photosynthesis.&#10;3. …"
+              required></textarea>
+
+    <button type="submit" class="btn btn-primary">&#x2620; Reap</button>
+  </form>
+</section>
+
+{% if decks %}
+<section class="decks-section">
+  <h2 class="spooky-heading">Saved Decks</h2>
+  <ul class="deck-list">
+    {% for d in decks %}
+    <li class="deck-item">
+      <a href="{{ url_for('deck', deck_id=d.id) }}" class="deck-link">{{ d.title }}</a>
+      <span class="deck-date">{{ d.created_at[:10] }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

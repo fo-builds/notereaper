@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}{{ deck.title }} — NoteReaper{% endblock %}
+
+{% block content %}
+<div class="deck-header">
+  <h1 class="spooky-heading">{{ deck.title }}</h1>
+  <p class="deck-meta">Created {{ deck.created_at[:10] }}</p>
+  <div class="deck-actions">
+    <a href="{{ url_for('export_csv', deck_id=deck.id) }}" class="btn btn-secondary">&#x2B73; Export Anki CSV</a>
+    <a href="{{ url_for('index') }}" class="btn btn-ghost">&larr; Home</a>
+  </div>
+</div>
+
+{# ——— Flashcards ——— #}
+{% set cards = deck.payload.get('cards', []) %}
+{% if cards %}
+<section class="cards-section">
+  <h2 class="section-heading">Flashcards <span class="count">({{ cards|length }})</span></h2>
+  <p class="hint">Click a card to flip it.</p>
+  <div class="cards-grid">
+    {% for card in cards %}
+    <div class="flashcard" tabindex="0" aria-label="Flashcard {{ loop.index }}">
+      <div class="flashcard-inner">
+        <div class="flashcard-front">
+          <span class="card-label">Question</span>
+          <p>{{ card.front }}</p>
+        </div>
+        <div class="flashcard-back">
+          <span class="card-label">Answer</span>
+          <p>{{ card.back }}</p>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ——— Quiz ——— #}
+{% set quiz = deck.payload.get('quiz', []) %}
+{% if quiz %}
+<section class="quiz-section">
+  <h2 class="section-heading">Drill Quiz <span class="count">({{ quiz|length }} questions)</span></h2>
+
+  <div id="quiz-app">
+    <!-- quiz state stored in JS -->
+    <div id="quiz-question-area">
+      <p id="quiz-progress" class="quiz-progress"></p>
+      <p id="quiz-q" class="quiz-q"></p>
+      <ul id="quiz-options" class="quiz-options"></ul>
+      <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+      <button id="quiz-next" class="btn btn-primary hidden">Next &rarr;</button>
+    </div>
+    <div id="quiz-score-area" class="hidden">
+      <h3 class="spooky-heading">Quiz Complete!</h3>
+      <p id="quiz-score-text" class="quiz-score-text"></p>
+      <button id="quiz-restart" class="btn btn-secondary">Restart Quiz</button>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  var QUIZ = {{ quiz | tojson }};
+  var current = 0;
+  var score = 0;
+
+  var $progress = document.getElementById('quiz-progress');
+  var $q        = document.getElementById('quiz-q');
+  var $options  = document.getElementById('quiz-options');
+  var $feedback = document.getElementById('quiz-feedback');
+  var $next     = document.getElementById('quiz-next');
+  var $qArea    = document.getElementById('quiz-question-area');
+  var $sArea    = document.getElementById('quiz-score-area');
+  var $scoreText= document.getElementById('quiz-score-text');
+  var $restart  = document.getElementById('quiz-restart');
+
+  function showQuestion() {
+    var item = QUIZ[current];
+    $progress.textContent = 'Question ' + (current + 1) + ' of ' + QUIZ.length;
+    $q.textContent = item.q;
+    $options.innerHTML = '';
+    $feedback.classList.add('hidden');
+    $feedback.textContent = '';
+    $next.classList.add('hidden');
+
+    item.options.forEach(function (opt, idx) {
+      var li = document.createElement('li');
+      var btn = document.createElement('button');
+      btn.className = 'quiz-option';
+      btn.textContent = opt;
+      btn.addEventListener('click', function () { choose(idx); });
+      li.appendChild(btn);
+      $options.appendChild(li);
+    });
+  }
+
+  function choose(idx) {
+    var item = QUIZ[current];
+    var buttons = $options.querySelectorAll('.quiz-option');
+    buttons.forEach(function (b) { b.disabled = true; });
+
+    if (idx === item.answer) {
+      score++;
+      buttons[idx].classList.add('correct');
+      $feedback.className = 'quiz-feedback correct';
+      $feedback.textContent = '✓ Correct! ' + (item.explanation || item.options[item.answer]);
+    } else {
+      buttons[idx].classList.add('wrong');
+      buttons[item.answer].classList.add('correct');
+      $feedback.className = 'quiz-feedback wrong';
+      $feedback.textContent = '✗ Wrong. ' + (item.explanation || 'Correct answer: ' + item.options[item.answer]);
+    }
+    $feedback.classList.remove('hidden');
+    $next.classList.remove('hidden');
+  }
+
+  $next.addEventListener('click', function () {
+    current++;
+    if (current < QUIZ.length) {
+      showQuestion();
+    } else {
+      $qArea.classList.add('hidden');
+      $sArea.classList.remove('hidden');
+      $scoreText.textContent = 'You scored ' + score + ' out of ' + QUIZ.length + '.';
+    }
+  });
+
+  $restart.addEventListener('click', function () {
+    current = 0;
+    score = 0;
+    $sArea.classList.add('hidden');
+    $qArea.classList.remove('hidden');
+    showQuestion();
+  });
+
+  showQuestion();
+})();
+</script>
+{% endif %}
+
+<script>
+// Flashcard flip
+document.querySelectorAll('.flashcard').forEach(function (card) {
+  function flip() { card.classList.toggle('flipped'); }
+  card.addEventListener('click', flip);
+  card.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); }
+  });
+});
+</script>
+{% endblock %}
